@@ -1,0 +1,15 @@
+# Compiled binaries & build artifacts (published via GitHub Actions / Releases only)
+*.dll
+*.dll.prev
+*.exe
+*.o
+*.obj
+*.a
+*.lib
+*.exp
+*.pdb
+*.log
+bridge_port.json
+signed/
+dist/
+build/

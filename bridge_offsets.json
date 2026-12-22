@@ -1,0 +1,36 @@
+{
+  "_comment": "Optional external offset override for Conquest Rouque version.dll Bridge. By default auto_discover=true resolves all addresses dynamically via .text AOB + .rdata VTable cross-references without requiring manual RVAs.",
+  "auto_discover": true,
+  "verified_exe_timestamp": "0x6AFC6D57",
+  "fallback_rvas": {
+    "rva_op_new": "0x00373650",
+    "rva_free": "0x00DA1E38",
+    "rva_get_campaign_mgr": "0x00119110",
+    "rva_scan_campaigns": "0x000D6B60",
+    "rva_load_dyn_campaign": "0x00184100",
+    "rva_camp_vtable": "0x0103E4C0",
+    "rva_camp_evt_vtable": "0x0103E5A8",
+    "rva_camp_get_stage": "0x000F8880",
+    "rva_get_page_mgr": "0x002C6720",
+    "rva_pm_cmd_ctor": "0x002C7340",
+    "rva_scene_mp_vtable": "0x0105C450"
+  },
+  "struct_offsets": {
+    "off_mgr_vec_begin": "0x08",
+    "off_mgr_vec_end": "0x10",
+    "off_camp_view": "0x438",
+    "off_view_camp_obj": "0x1D8",
+    "off_camp_name": "0x258",
+    "off_evt_listener": "0x28",
+    "evt_btn_start_id": "0x1B",
+    "slot_item_get_name": 4,
+    "slot_camp_dtor": 0,
+    "slot_camp_onshow": 5,
+    "slot_camp_activate": 11,
+    "slot_camp_deactivate": 13,
+    "slot_evt_onevent": 1,
+    "slot_scene_setup": 20,
+    "slot_scene_load_start": 25,
+    "slot_scene_load_done": 26
+  }
+}
