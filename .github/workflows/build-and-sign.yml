@@ -1,4 +1,4 @@
-name: Build & Sign GoH Engine Bridge (version.dll)
+name: Build, Package & Sign GoH Engine Bridge (version.dll + Installer + ZIP)
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build_dll:
     name: Build Reproducible version.dll (MinGW-w64 UCRT64)
     runs-on: windows-latest
     steps:
@@ -34,7 +34,7 @@ jobs:
           sha256sum version.dll bridge_offsets.json > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Upload unsigned artifact for SignPath
+      - name: Upload unsigned version.dll artifact
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-version-dll
@@ -43,15 +43,15 @@ jobs:
             bridge_offsets.json
             SHA256SUMS.txt
 
-  sign:
-    name: Sign via SignPath.io Foundation
-    needs: build
+  sign_dll:
+    name: Sign version.dll via SignPath.io Foundation
+    needs: build_dll
     if: >-
       vars.SIGNPATH_ORGANIZATION_ID != '' &&
       (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
-      - name: Submit to SignPath.io for Authenticode Signing
+      - name: Submit version.dll to SignPath.io
         uses: SignPath/github-action-submit-signing-request@v1
         with:
           api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
@@ -60,24 +60,141 @@ jobs:
           signing-policy-slug: "${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}"
           github-artifact-id: "unsigned-version-dll"
           wait-for-completion: true
-          output-artifact-directory: "signed"
+          output-artifact-directory: "signed_dll"
 
-      - name: Generate signed SHA-256 checksums
-        run: |
-          cd signed
-          sha256sum version.dll > SHA256SUMS_SIGNED.txt
-          cat SHA256SUMS_SIGNED.txt
-
-      - name: Upload Authenticode-Signed version.dll
+      - name: Upload signed version.dll artifact
         uses: actions/upload-artifact@v4
         with:
           name: signed-version-dll
-          path: signed/
+          path: signed_dll/
+
+  package_installer_and_zip:
+    name: Build Windows Installer (Inno Setup) & Portable ZIP
+    needs: [build_dll, sign_dll]
+    if: >-
+      always() &&
+      needs.build_dll.result == 'success' &&
+      (needs.sign_dll.result == 'success' || needs.sign_dll.result == 'skipped')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Determine release version string
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $v = "2.2.0-dev"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "Resolved version: $v"
+
+      - name: Download signed version.dll (if signed)
+        if: needs.sign_dll.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-version-dll
+          path: staged_dll
+
+      - name: Download unsigned version.dll (fallback when SignPath not configured)
+        if: needs.sign_dll.result != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-version-dll
+          path: staged_dll
+
+      - name: Ensure Inno Setup 6 (ISCC.exe) is available
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe not found after installation."
+          }
+          Write-Output "Using ISCC: $iscc"
+
+      - name: Compile Inno Setup Windows Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $ver = "${{ steps.ver.outputs.version }}"
+          & $iscc "/DMyAppVersion=$ver" "/DDllSourceDir=..\staged_dll" "installer\goh_bridge_setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create Portable ZIP Package
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Path "zip_stage" -Force | Out-Null
+          Copy-Item "staged_dll\version.dll" "zip_stage\version.dll" -Force
+          Copy-Item "bridge_offsets.json" "zip_stage\bridge_offsets.json" -Force
+          Copy-Item "LICENSE" "zip_stage\LICENSE.txt" -Force
+          @"
+          GoH Engine Bridge (version.dll) - Portable ZIP Package (v$ver)
+          ==============================================================
+          Manual Installation:
+            1. Close "Call to Arms - Gates of Hell" if running.
+            2. Copy version.dll (and optionally bridge_offsets.json) into:
+               <SteamLibrary>\steamapps\common\Call to Arms - Gates of Hell\binaries\x64\
+
+          Uninstall:
+            Close "Call to Arms - Gates of Hell" and delete binaries\x64\version.dll.
+
+          Source & Releases: https://github.com/chris-nos/goh_bridge
+          "@ | Set-Content -Path "zip_stage\README.txt" -Encoding UTF8
+          New-Item -ItemType Directory -Path "dist" -Force | Out-Null
+          Compress-Archive -Path "zip_stage\*" -DestinationPath "dist\GoH_Bridge_v$ver.zip" -Force
+          Get-ChildItem "dist"
+
+      - name: Upload unsigned installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/GoH_Bridge_Setup_*.exe
+
+      - name: Upload portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-zip
+          path: dist/GoH_Bridge_v*.zip
+
+  sign_installer:
+    name: Sign Windows Installer via SignPath.io Foundation
+    needs: package_installer_and_zip
+    if: >-
+      vars.SIGNPATH_ORGANIZATION_ID != '' &&
+      (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit Installer to SignPath.io
+        uses: SignPath/github-action-submit-signing-request@v1
+        with:
+          api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
+          organization-id: "${{ vars.SIGNPATH_ORGANIZATION_ID }}"
+          project-slug: "${{ vars.SIGNPATH_PROJECT_SLUG || 'goh-bridge' }}"
+          signing-policy-slug: "${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}"
+          github-artifact-id: "unsigned-installer"
+          wait-for-completion: true
+          output-artifact-directory: "signed_installer"
+
+      - name: Upload signed installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-installer
+          path: signed_installer/
 
   release:
-    name: Publish Signed GitHub Release
-    needs: [build, sign]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.sign.result == 'success'
+    name: Publish Signed GitHub Release (Installer + ZIP + DLL)
+    needs: [sign_dll, package_installer_and_zip, sign_installer]
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.sign_dll.result == 'success' &&
+      needs.sign_installer.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -89,13 +206,31 @@ jobs:
           name: signed-version-dll
           path: release_assets
 
-      - name: Include bridge_offsets.json
-        run: cp bridge_offsets.json release_assets/bridge_offsets.json
+      - name: Download signed Windows Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-installer
+          path: release_assets
+
+      - name: Download Portable ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: portable-zip
+          path: release_assets
+
+      - name: Add bridge_offsets.json & generate SHA-256 checksums
+        run: |
+          cp bridge_offsets.json release_assets/bridge_offsets.json
+          cd release_assets
+          sha256sum GoH_Bridge_Setup_*.exe GoH_Bridge_v*.zip version.dll bridge_offsets.json > SHA256SUMS_SIGNED.txt
+          cat SHA256SUMS_SIGNED.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            release_assets/GoH_Bridge_Setup_*.exe
+            release_assets/GoH_Bridge_v*.zip
             release_assets/version.dll
             release_assets/bridge_offsets.json
             release_assets/SHA256SUMS_SIGNED.txt

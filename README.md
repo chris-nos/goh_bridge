@@ -22,12 +22,16 @@ This standalone bridge enables external Dynamic Campaign overlays — such as **
 
 ## Installation & Removal
 
-1. Download the latest `version.dll` from the **[GitHub Releases](https://github.com/chris-nos/goh_bridge/releases)** page.
-2. Copy `version.dll` (and optionally `bridge_offsets.json`) into your *Gates of Hell* `x64` binaries directory:
-   ```text
-   <SteamLibrary>\steamapps\common\Call to Arms - Gates of Hell\binaries\x64\version.dll
-   ```
-3. **Uninstall**: Close *Gates of Hell* and delete `binaries\x64\version.dll`.
+Download the latest release from the **[GitHub Releases](https://github.com/chris-nos/goh_bridge/releases)** page:
+
+- **Option 1 — Windows Installer (Recommended):**
+  Run `GoH_Bridge_Setup_vX.Y.Z.exe`. It automatically detects your *Call to Arms - Gates of Hell* Steam directory across all drives, installs `version.dll` and `bridge_offsets.json` into `binaries\x64\`, and registers a standard Windows uninstaller under *Apps & Features*.
+- **Option 2 — Portable ZIP (Manual):**
+  Extract `GoH_Bridge_vX.Y.Z.zip` and copy `version.dll` (and optionally `bridge_offsets.json`) into:
+  ```text
+  <SteamLibrary>\steamapps\common\Call to Arms - Gates of Hell\binaries\x64\version.dll
+  ```
+- **Uninstall:** Use the Windows uninstaller (*Apps & Features -> GoH Engine Bridge*), or simply close *Gates of Hell* and delete `binaries\x64\version.dll`.
 
 ## Reproducible Build (MinGW-w64 / GitHub Actions)
 
