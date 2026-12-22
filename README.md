@@ -4,6 +4,18 @@ Open-source, reproducible Windows `version.dll` proxy for **Call to Arms - Gates
 
 This standalone bridge enables external Dynamic Campaign overlays — such as **Hearts of Conquest - Dynamic Campaign** — to launch Dynamic Campaign tactical battles cleanly via a local loopback HTTP API and return focus to the campaign overlay after battle completion. It is 100% optional: mods can operate in DLL-free Manual Save Mode whenever `version.dll` is not installed.
 
+## Download
+
+- **[Download Windows Installer (`GoH_Bridge_Setup.exe`)](https://github.com/chris-nos/goh_bridge/releases/latest/download/GoH_Bridge_Setup.exe)** *(Recommended — auto-detects Call to Arms - Gates of Hell across all Steam libraries & includes a Windows uninstaller)*
+- **[Download Portable ZIP (`GoH_Bridge.zip`)](https://github.com/chris-nos/goh_bridge/releases/latest/download/GoH_Bridge.zip)** *(Manual extraction into `binaries\x64\`)*
+- **[Browse All Releases & SHA-256 Checksums](https://github.com/chris-nos/goh_bridge/releases)**
+
+> [!NOTE]
+> **Windows SmartScreen & Security Notice:**
+> Because new open-source releases take time to build download reputation, Windows SmartScreen may initially display *"Windows protected your PC"* when launching `GoH_Bridge_Setup.exe` — click **More info -> Run anyway** to proceed.
+>
+> All official binaries are compiled reproducibly from this public repository via [GitHub Actions](.github/workflows/build-and-sign.yml) with published SHA-256 checksums and Authenticode signing via SignPath Foundation *(pending approval)*. You should **never** disable Windows Defender or Windows Smart App Control to run this bridge: if a strict system policy blocks third-party DLLs, simply omit `version.dll` and use the built-in DLL-free **Manual Save Mode** instead.
+
 ## Security & Architecture Invariants
 
 1. **Loopback-Only IPC (`127.0.0.1`)**:
@@ -25,9 +37,9 @@ This standalone bridge enables external Dynamic Campaign overlays — such as **
 Download the latest release from the **[GitHub Releases](https://github.com/chris-nos/goh_bridge/releases)** page:
 
 - **Option 1 — Windows Installer (Recommended):**
-  Run `GoH_Bridge_Setup_vX.Y.Z.exe`. It automatically detects your *Call to Arms - Gates of Hell* Steam directory across all drives, installs `version.dll` and `bridge_offsets.json` into `binaries\x64\`, and registers a standard Windows uninstaller under *Apps & Features*.
+  Run `GoH_Bridge_Setup.exe`. It automatically detects your *Call to Arms - Gates of Hell* Steam directory across all drives, installs `version.dll` and `bridge_offsets.json` into `binaries\x64\`, and registers a standard Windows uninstaller under *Apps & Features*.
 - **Option 2 — Portable ZIP (Manual):**
-  Extract `GoH_Bridge_vX.Y.Z.zip` and copy `version.dll` (and optionally `bridge_offsets.json`) into:
+  Extract `GoH_Bridge.zip` and copy `version.dll` (and optionally `bridge_offsets.json`) into:
   ```text
   <SteamLibrary>\steamapps\common\Call to Arms - Gates of Hell\binaries\x64\version.dll
   ```

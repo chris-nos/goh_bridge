@@ -148,20 +148,20 @@ jobs:
           Source & Releases: https://github.com/chris-nos/goh_bridge
           "@ | Set-Content -Path "zip_stage\README.txt" -Encoding UTF8
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
-          Compress-Archive -Path "zip_stage\*" -DestinationPath "dist\GoH_Bridge_v$ver.zip" -Force
+          Compress-Archive -Path "zip_stage\*" -DestinationPath "dist\GoH_Bridge.zip" -Force
           Get-ChildItem "dist"
 
       - name: Upload unsigned installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-installer
-          path: dist/GoH_Bridge_Setup_*.exe
+          path: dist/GoH_Bridge_Setup.exe
 
       - name: Upload portable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: portable-zip
-          path: dist/GoH_Bridge_v*.zip
+          path: dist/GoH_Bridge.zip
 
   sign_installer:
     name: Sign Windows Installer via SignPath.io Foundation
@@ -222,15 +222,15 @@ jobs:
         run: |
           cp bridge_offsets.json release_assets/bridge_offsets.json
           cd release_assets
-          sha256sum GoH_Bridge_Setup_*.exe GoH_Bridge_v*.zip version.dll bridge_offsets.json > SHA256SUMS_SIGNED.txt
+          sha256sum GoH_Bridge_Setup.exe GoH_Bridge.zip version.dll bridge_offsets.json > SHA256SUMS_SIGNED.txt
           cat SHA256SUMS_SIGNED.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release_assets/GoH_Bridge_Setup_*.exe
-            release_assets/GoH_Bridge_v*.zip
+            release_assets/GoH_Bridge_Setup.exe
+            release_assets/GoH_Bridge.zip
             release_assets/version.dll
             release_assets/bridge_offsets.json
             release_assets/SHA256SUMS_SIGNED.txt
