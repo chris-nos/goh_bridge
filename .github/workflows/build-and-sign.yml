@@ -189,27 +189,46 @@ jobs:
           path: signed_installer/
 
   release:
-    name: Publish Signed GitHub Release (Installer + ZIP + DLL)
-    needs: [sign_dll, package_installer_and_zip, sign_installer]
+    name: Publish GitHub Release (Installer + ZIP + DLL)
+    needs: [build_dll, sign_dll, package_installer_and_zip, sign_installer]
     if: >-
+      always() &&
       startsWith(github.ref, 'refs/tags/v') &&
-      needs.sign_dll.result == 'success' &&
-      needs.sign_installer.result == 'success'
+      needs.build_dll.result == 'success' &&
+      needs.package_installer_and_zip.result == 'success' &&
+      (needs.sign_dll.result == 'success' || needs.sign_dll.result == 'skipped') &&
+      (needs.sign_installer.result == 'success' || needs.sign_installer.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Download signed version.dll
+      - name: Download signed version.dll (if signed)
+        if: needs.sign_dll.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: signed-version-dll
           path: release_assets
 
-      - name: Download signed Windows Installer
+      - name: Download unsigned version.dll (when SignPath not yet configured)
+        if: needs.sign_dll.result != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-version-dll
+          path: release_assets
+
+      - name: Download signed Windows Installer (if signed)
+        if: needs.sign_installer.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: signed-installer
+          path: release_assets
+
+      - name: Download unsigned Windows Installer (when SignPath not yet configured)
+        if: needs.sign_installer.result != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-installer
           path: release_assets
 
       - name: Download Portable ZIP
@@ -222,8 +241,8 @@ jobs:
         run: |
           cp bridge_offsets.json release_assets/bridge_offsets.json
           cd release_assets
-          sha256sum GoH_Bridge_Setup.exe GoH_Bridge.zip version.dll bridge_offsets.json > SHA256SUMS_SIGNED.txt
-          cat SHA256SUMS_SIGNED.txt
+          sha256sum GoH_Bridge_Setup.exe GoH_Bridge.zip version.dll bridge_offsets.json > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -233,5 +252,5 @@ jobs:
             release_assets/GoH_Bridge.zip
             release_assets/version.dll
             release_assets/bridge_offsets.json
-            release_assets/SHA256SUMS_SIGNED.txt
+            release_assets/SHA256SUMS.txt
           generate_release_notes: true
